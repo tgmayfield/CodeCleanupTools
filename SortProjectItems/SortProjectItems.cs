@@ -133,6 +133,11 @@ SortProjectItems.exe /x
                 {
                     SortPackageConfigFile(path);
                 }
+                else if (string.Equals("app.config", name, StringComparison.OrdinalIgnoreCase)
+	                || string.Equals("web.config", name, StringComparison.OrdinalIgnoreCase))
+                {
+	                SortAppConfigFile(path);
+                }
             }
         }
     }
@@ -346,5 +351,91 @@ SortProjectItems.exe /x
 
             File.WriteAllBytes(file, newBytes);
         }
+    }
+
+    private static void SortAppConfigFile(string file)
+    {
+	    XDocument document = XDocument.Load(file, LoadOptions.PreserveWhitespace | LoadOptions.SetLineInfo);
+
+	    var runtime = document.Root?.Element("runtime");
+	    if (runtime == null)
+	    {
+		    return;
+	    }
+	    XElement assemblyBindingsRoot = null;
+
+	    bool changed = false;
+
+	    void MergeAssemblyBindings(IEnumerable<XElement> elements)
+	    {
+		    foreach (var element in elements.ToArray())
+		    {
+			    if (element.Name.LocalName == "assemblyBinding")
+			    {
+				    if (assemblyBindingsRoot == null)
+				    {
+					    assemblyBindingsRoot = element;
+				    }
+				    else
+				    {
+					    MergeAssemblyBindings(element.Elements());
+					    element.Remove();
+					    changed = true;
+				    }
+			    }
+			    if (element.Name.LocalName == "dependentAssembly")
+			    {
+				    if (element.Parent != assemblyBindingsRoot)
+				    {
+					    if (element.PreviousNode is XText text)
+					    {
+						    text.Remove();
+						    assemblyBindingsRoot.Add(text);
+					    }
+					    element.Remove();
+					    assemblyBindingsRoot.Add(element);
+					    changed = true;
+				    }
+			    }
+		    }
+	    }
+
+	    MergeAssemblyBindings(runtime.Elements());
+
+	    if (assemblyBindingsRoot == null)
+	    {
+		    return;
+	    }
+
+	    var dependentAssemblyName = XName.Get("dependentAssembly", assemblyBindingsRoot.GetDefaultNamespace().NamespaceName);
+	    var assemblyIdentityName = XName.Get("assemblyIdentity", assemblyBindingsRoot.GetDefaultNamespace().NamespaceName);
+	    var original = assemblyBindingsRoot.Elements(dependentAssemblyName).ToArray();
+	    var sorted = original
+		    .OrderBy(i => i.Element(assemblyIdentityName)?.Attribute("name")?.Value)
+		    .ToArray();
+
+	    for (var i = 0; i < original.Length; i++)
+	    {
+		    if (!ReferenceEquals(original[i], sorted[i]))
+		    {
+			    original[i].ReplaceWith(sorted[i]);
+			    changed = true;
+		    }
+	    }
+
+	    if (changed)
+	    {
+		    Console.WriteLine("Changed: " + file);
+
+		    byte[] newBytes;
+		    using (var memoryStream = new MemoryStream())
+		    using (var textWriter = new StreamWriter(memoryStream, Encoding.UTF8))
+		    {
+			    document.Save(textWriter, SaveOptions.None);
+			    newBytes = memoryStream.ToArray();
+		    }
+
+		    File.WriteAllBytes(file, newBytes);
+	    }
     }
 }
