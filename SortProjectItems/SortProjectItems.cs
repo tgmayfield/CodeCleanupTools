@@ -8,10 +8,11 @@ using System.Xml.Linq;
 
 class Program
 {
+    private static bool omitXmlDeclaration;
+    private static bool verbose;
+
     static int Main(string[] args)
     {
-        bool omitXmlDeclaration = false;
-
         var arguments = new HashSet<string>(args, StringComparer.OrdinalIgnoreCase);
 
         var xmlDeclarationArgument = arguments.FirstOrDefault(a => a == "/x" || a == "-x");
@@ -19,6 +20,13 @@ class Program
         {
             arguments.Remove(xmlDeclarationArgument);
             omitXmlDeclaration = true;
+        }
+
+        if (arguments.Contains("/v") || args.Contains("-v"))
+        {
+            verbose = true;
+            arguments.Remove("/v");
+            arguments.Remove("-v");
         }
 
         if (arguments.Count > 1)
@@ -46,14 +54,21 @@ class Program
                 {
                     continue;
                 }
-                SortProjectItems(file.FullName, omitXmlDeclaration);
+                if (verbose)
+                {
+                    using (new ConsoleColorChange(ConsoleColor.DarkCyan))
+                    {
+                        Console.WriteLine($"Checking: {file.FullName}");
+                    }
+                }
+                SortProjectItems(file.FullName);
             }
         }
         else
         {
             if (File.Exists(arguments.Single()))
             {
-                SortProjectItems(arguments.Single(), omitXmlDeclaration);
+                SortProjectItems(arguments.Single());
             }
             else
             {
@@ -103,7 +118,7 @@ SortProjectItems.exe /x
        Sorts all *.csproj && *.vbproj files in the current directory (XML declaration omitted in result.)");
     }
 
-    static void SortProjectItems(string filePath, bool omitXmlDeclaration)
+    static void SortProjectItems(string filePath)
     {
         XDocument document = XDocument.Load(filePath, LoadOptions.PreserveWhitespace | LoadOptions.SetLineInfo);
         XNamespace msBuildNamespace = document.Root.GetDefaultNamespace();
@@ -324,6 +339,13 @@ SortProjectItems.exe /x
 
     private static void SortLicenseFile(string file)
     {
+        if (verbose)
+        {
+            using (new ConsoleColorChange(ConsoleColor.DarkCyan))
+            {
+                Console.WriteLine($"  Checking: {file}");
+            }
+        }
         var text = File.ReadAllText(file);
         if (string.IsNullOrEmpty(text))
         {
@@ -343,6 +365,13 @@ SortProjectItems.exe /x
 
     private static void SortPackageConfigFile(string file)
     {
+        if (verbose)
+        {
+            using (new ConsoleColorChange(ConsoleColor.DarkCyan))
+            {
+                Console.WriteLine($"  Checking: {file}");
+            }
+        }
         XDocument document = XDocument.Load(file, LoadOptions.PreserveWhitespace | LoadOptions.SetLineInfo);
         XNamespace msBuildNamespace = document.Root.GetDefaultNamespace();
         XName packageName = XName.Get("package", msBuildNamespace.NamespaceName);
@@ -382,6 +411,13 @@ SortProjectItems.exe /x
 
     private static void SortAppConfigFile(string file)
     {
+        if (verbose)
+        {
+            using (new ConsoleColorChange(ConsoleColor.DarkCyan))
+            {
+                Console.WriteLine($"  Checking: {file}");
+            }
+        }
 	    XDocument document = XDocument.Load(file, LoadOptions.PreserveWhitespace | LoadOptions.SetLineInfo);
 
 	    var runtime = document.Root?.Element("runtime");
