@@ -37,11 +37,16 @@ class Program
         {
             var searchOption = arguments.Count == 0 ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories;
 
-            var files = Directory.GetFiles(Environment.CurrentDirectory, "*.csproj", searchOption)
-                .Concat(Directory.GetFiles(Environment.CurrentDirectory, "*.vbproj", searchOption));
+            var dir = new DirectoryInfo(Environment.CurrentDirectory);
+            var files = dir.GetFiles("*.csproj", searchOption)
+                .Concat(dir.GetFiles("*.vbproj", searchOption));
             foreach (var file in files)
             {
-                SortProjectItems(file, omitXmlDeclaration);
+                if (IsHidden(file))
+                {
+                    continue;
+                }
+                SortProjectItems(file.FullName, omitXmlDeclaration);
             }
         }
         else
@@ -58,6 +63,28 @@ class Program
         }
 
         return 0;
+    }
+
+    private static bool IsHidden(FileSystemInfo item)
+    {
+        if (item.Attributes.HasFlag(FileAttributes.Hidden))
+        {
+            return true;
+        }
+
+        if (item is FileInfo fi && fi.Directory != null)
+        {
+            return IsHidden(fi.Directory);
+        }
+        if (item is DirectoryInfo di && di.Parent != null)
+        {
+            if (Equals(di.Parent.FullName, di.Root.FullName))
+            {
+                return false;
+            }
+            return IsHidden(di.Parent);
+        }
+        return false;
     }
 
     private static void PrintHelp()
